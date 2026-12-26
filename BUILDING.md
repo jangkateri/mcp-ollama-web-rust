@@ -47,7 +47,7 @@ cargo build --release --target x86_64-pc-windows-msvc
 Output: `target\x86_64-pc-windows-msvc\release\mcp-ollama-web-rust.exe`.
 
 A plain `cargo build --release` on a Windows x64 host produces the same binary under
-`target\release\`. `dist\` currently contains this build.
+`target\release\`. `dist\windows-x64\` contains the published build.
 
 ### Linux x64
 
@@ -225,17 +225,16 @@ Keep each platform in its own directory so the executables and guides cannot be 
 ```text
 dist/
 ├── windows-x64/
-├── linux-x64/
 └── macos-arm64/
 ```
 
-The current `dist/` is the Windows x64 bundle at the top level. When you add more platforms, move it
-to `dist/windows-x64/` and keep every `INSTALL.md` specific to its platform.
+Each platform directory carries its own executable, `INSTALL.md`, `credentials.example`, `LICENSE`,
+and `SHA256SUMS.txt`; the release archives live beside them.
 
 ### Linux/macOS
 
 ```sh
-VERSION=0.5.0
+VERSION=0.6.0
 TARGET=x86_64-unknown-linux-musl        # or aarch64-apple-darwin, x86_64-apple-darwin, ...
 PLATFORM=linux-x64                      # or macos-arm64, macos-x64, ...
 BUNDLE="dist/$PLATFORM"
@@ -261,7 +260,7 @@ MCP client entry.
 ### Windows
 
 ```powershell
-$Version = "0.5.0"
+$Version = "0.6.0"
 $Bundle  = "dist\windows-x64"
 $Target  = "x86_64-pc-windows-msvc"
 
@@ -309,7 +308,7 @@ A successful compile is not a runtime guarantee. At minimum, run the handshake a
 `tools/call` on the target OS (or in a matching CI job).
 
 When the crate version changes, update the `**Version:**` line in each platform's `INSTALL.md`.
-`tests/dist_bundle.rs` fails if `dist/INSTALL.md` does not match `CARGO_PKG_VERSION`.
+`tests/dist_bundle.rs` fails if a platform's `INSTALL.md` does not match `CARGO_PKG_VERSION`.
 
 ## Platform notes
 

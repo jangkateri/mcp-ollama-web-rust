@@ -4,8 +4,8 @@ This bundle installs the `mcp-ollama-web-rust` MCP stdio server on a Windows x64
 server exposes two MCP tools — `web_search` and `web_fetch` — backed by Ollama's web search and web
 fetch API, either through a local Ollama daemon or through `https://ollama.com`.
 
-**Version:** 0.5.0  
-**Binary:** Windows x64, built with Rust 1.99.0  
+**Version:** 0.6.0  
+**Binary:** Windows x64, built with Rust 1.99.1  
 **Bundle contents:** see [Package contents](#package-contents).
 
 ## Requirements
@@ -186,12 +186,20 @@ in the app.
 
 DSH strips credential-shaped variables (`*_KEY`, `*_PASSWORD`, `*_SECRET`, `*_TOKEN`) and `DSH_*`
 from a spawned stdio child. `OLLAMA_CREDENTIALS_FILE` is a path, not a secret, and this file lives
-outside DSH's credential store, so the entry supplies the target and the file path directly:
+outside DSH's credential store, so the entry supplies the target and the file path directly.
+
+Current DSH Web and Desktop profiles mount the MCP manager (`@deepseek-ai/dsh-mcp-manager`, row id
+`mcp-manager`), which owns the profile's MCP server fleet and mounts each entry through
+`dsh-mcp-client`. Declare this server as its own `@deepseek-ai/dsh-mcp-manager/server` row in the
+user patch layer: the profile's `$DSH_HOME/profiles/<profile>/cordis.patch.yml` (the default Web
+profile is `~/.dsh/profiles/web/cordis.patch.yml`; DSH Desktop reads
+`~/.dsh/profiles/desktop/cordis.patch.yml`), or `$DSH_HOME/cordis.patch.yml` to apply it to every
+profile. Edit `cordis.patch.yml`, not the profile's `cordis.yml`:
 
 ```yaml
 - insert:
-    - id: mcp-ollama-web-rust
-      name: '@deepseek-ai/dsh-mcp-client'
+    - id: mcp-server-ollama
+      name: '@deepseek-ai/dsh-mcp-manager/server'
       config:
         serverName: ollama
         transport: stdio
@@ -203,10 +211,14 @@ outside DSH's credential store, so the entry supplies the target and the file pa
         toolCallTimeoutMs: 120000
 ```
 
-Add it to the DSH profile patch your profile loads, reload or restart DSH, and start a **new
-session**. The tools appear as `mcp__ollama__web_search` and `mcp__ollama__web_fetch`. Setting
-`failOnStartupError: true` in the entry turns a broken server into a loud startup failure instead of
-a harness that quietly has no web tools.
+A server row leaves the manager's other servers, including those edited in DSH Settings, alone; a
+patch that writes `config.servers` on the `mcp-manager` row replaces that whole map. On a DSH
+release whose profile does not mount the MCP manager, keep the earlier plain
+`@deepseek-ai/dsh-mcp-client` row instead.
+
+Reload or restart DSH, and start a **new session**. The tools appear as `mcp__ollama__web_search`
+and `mcp__ollama__web_fetch`. A broken server row fails alone: DSH logs a warning and the rest of
+the harness still starts.
 
 If the key lives in DSH's credential store instead, point at it and put `OLLAMA_API_KEY` under its
 `refs:` section:
@@ -309,7 +321,7 @@ The second response should contain ranked results. If it returns an `isError` re
 | `no "OLLAMA_API_KEY" entry` | The named file is a credentials document without that entry. Add `OLLAMA_API_KEY: <key>` under `refs:`, or point at a bare secret file. |
 | `Cannot reach Ollama at ...` | The daemon is not running or `OLLAMA_HOST` is wrong. For a local daemon, `curl http://127.0.0.1:11434/api/version` should answer. |
 | `Ollama has no search endpoint` | The daemon is old or web search is unavailable. Update Ollama and sign in, or point `OLLAMA_HOST` at `https://ollama.com`. |
-| Proxy errors, timeouts, or DNS failures | Confirm `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` in the client's environment block (`env` in Claude Code/DSH, `environment` in OpenCode). Remove them when the machine is not behind a proxy. |
+| Proxy errors, timeouts, or DNS failures | Confirm `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` in the client's environment block (`env` in Claude Code and the DSH server row, `environment` in OpenCode). Remove them when the machine is not behind a proxy. |
 | Tools do not appear in the client | Validate the client's JSON, confirm both paths are absolute, and restart the client. Run the server manually with `--log-file <path> --verbose`; MCP clients usually discard the child's stderr. |
 | Call times out | Raise `MCP_OLLAMA_TIMEOUT_MS` (milliseconds, default 55000) in the same environment block, and raise the client's own tool timeout (OpenCode `timeout`, DSH `toolCallTimeoutMs`). |
 

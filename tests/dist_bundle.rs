@@ -1,28 +1,53 @@
-//! Guards for the deployable bundle in `dist/`.
+//! Guards for the deployable bundles in `dist/`.
 //!
-//! These are text/artifact checks, not runtime tests: they keep the deployment
+//! These are text/artifact checks, not runtime tests: they keep each platform
 //! guide's version in step with the crate and make sure a live credential file
 //! is never shipped.
 
 use std::path::Path;
 
+const INSTALL_GUIDES: [&str; 2] = [
+    include_str!("../dist/windows-x64/INSTALL.md"),
+    include_str!("../dist/macos-arm64/INSTALL.md"),
+];
+
 #[test]
 fn install_guide_matches_the_package_version() {
-    let guide = include_str!("../dist/INSTALL.md");
     let expected = format!("**Version:** {}", env!("CARGO_PKG_VERSION"));
-    assert!(
-        guide.contains(&expected),
-        "dist/INSTALL.md must state {expected}"
-    );
+    for guide in INSTALL_GUIDES {
+        assert!(
+            guide.contains(&expected),
+            "each platform's INSTALL.md must state {expected}"
+        );
+    }
 }
 
 #[test]
 fn install_guide_covers_every_supported_client() {
-    let guide = include_str!("../dist/INSTALL.md");
-    for client in ["Claude Code", "OpenCode", "DeepSeek Harness"] {
+    for guide in INSTALL_GUIDES {
+        for client in ["Claude Code", "OpenCode", "DeepSeek Harness"] {
+            assert!(
+                guide.contains(client),
+                "each platform's INSTALL.md must document {client}"
+            );
+        }
+    }
+}
+
+#[test]
+fn install_guides_use_the_current_dsh_mcp_configuration() {
+    for guide in INSTALL_GUIDES {
         assert!(
-            guide.contains(client),
-            "dist/INSTALL.md must document {client}"
+            guide.contains("@deepseek-ai/dsh-mcp-manager/server"),
+            "INSTALL guides must configure DSH through @deepseek-ai/dsh-mcp-manager/server"
+        );
+        assert!(
+            guide.contains("cordis.patch.yml"),
+            "INSTALL guides must name the DSH cordis.patch.yml user patch layer"
+        );
+        assert!(
+            !guide.contains("name: '@deepseek-ai/dsh-mcp-client'"),
+            "INSTALL guides must not configure DSH with the legacy direct dsh-mcp-client row"
         );
     }
 }
@@ -30,14 +55,20 @@ fn install_guide_covers_every_supported_client() {
 #[test]
 fn bundle_ships_a_template_not_a_live_credential_file() {
     let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist");
-    assert!(
-        !dist.join(".credentials").exists(),
-        "dist/ must never contain a live .credentials file"
-    );
+    for platform in ["windows-x64", "macos-arm64"] {
+        assert!(
+            !dist.join(platform).join(".credentials").exists(),
+            "dist/{platform}/ must never contain a live .credentials file"
+        );
+    }
 
-    let template = include_str!("../dist/credentials.example");
-    assert!(
-        template.contains("replace-with-your-key"),
-        "dist/credentials.example must stay a placeholder template"
-    );
+    for template in [
+        include_str!("../dist/windows-x64/credentials.example"),
+        include_str!("../dist/macos-arm64/credentials.example"),
+    ] {
+        assert!(
+            template.contains("replace-with-your-key"),
+            "bundle credentials.example must stay a placeholder template"
+        );
+    }
 }

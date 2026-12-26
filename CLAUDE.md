@@ -55,8 +55,9 @@ task per message; `protocol.rs` classifies it; `server.rs` dispatches `initializ
 - The legacy protocol era is deliberate: `initialize` answers `2025-11-25`, and `server/discover`
   answers `-32601` so 2026-era clients fall back.
 - Never state DSH behaviour from memory. Check its source or say "unverified".
-- `dist/` is a deployment bundle. Refresh the executable and `SHA256SUMS.txt` when the binary
-  changes, keep `dist/INSTALL.md`'s version in step, and never copy `.credentials` into it.
+- `dist/` holds one deployment bundle per platform (`windows-x64/`, `macos-arm64/`). Refresh the
+  executable and `SHA256SUMS.txt` when the binary changes, keep each platform's `INSTALL.md`
+  version in step, and never copy `.credentials` into it.
 - Writes outside this workspace (DSH profile, credential store) need approval — hand the user the
   snippet instead of editing their config.
 

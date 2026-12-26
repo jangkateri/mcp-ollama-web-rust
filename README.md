@@ -98,8 +98,9 @@ Any MCP client that supports stdio servers can launch the binary. For example:
 }
 ```
 
-Per-assistant instructions for **Claude Code**, **OpenCode**, and **DeepSeek Harness** are in
-[`dist/INSTALL.md`](dist/INSTALL.md#configure-the-mcp-client).
+Per-assistant instructions for **Claude Code**, **OpenCode**, and **DeepSeek Harness** are in the
+platform guides: [`dist/windows-x64/INSTALL.md`](dist/windows-x64/INSTALL.md#configure-the-mcp-client)
+and [`dist/macos-arm64/INSTALL.md`](dist/macos-arm64/INSTALL.md#configure-the-mcp-client).
 
 For the hosted API, set `OLLAMA_HOST` to `https://ollama.com` and point
 `OLLAMA_CREDENTIALS_FILE` at the **absolute path** of the git-ignored `.credentials` file:
@@ -304,18 +305,31 @@ mcp-ollama-web-rust/
 ├── rustfmt.toml               # formatting rules used by `cargo fmt`
 ├── README.md                  # this document
 ├── BUILDING.md                # native, cross, CI, and per-OS packaging instructions
+├── CHANGELOG.md               # release history
 ├── LICENSE                    # MIT
 ├── .gitignore                 # target/, IDE files, .credentials, logs
 ├── credentials.example        # committed definition/template; no secret
 ├── .credentials               # local key file (git-ignored; placeholder until replaced)
-├── dist/                      # self-contained Windows x64 deployment bundle
-│   ├── INSTALL.md             # deployment guide for the target machine
-│   ├── install.ps1            # installer and MCP config generator
-│   ├── mcp-ollama-web-rust.exe # release binary
-│   ├── credentials.example     # template only; never a key
-│   ├── mcp-config.example.json # MCP client entry with placeholders
-│   ├── LICENSE
-│   └── SHA256SUMS.txt
+├── dist/                      # self-contained per-platform deployment bundles
+│   ├── windows-x64/           # Windows x64 bundle
+│   │   ├── INSTALL.md         # deployment guide for the target machine
+│   │   ├── install.ps1        # installer and MCP config generator
+│   │   ├── mcp-ollama-web-rust.exe # release binary
+│   │   ├── credentials.example     # template only; never a key
+│   │   ├── mcp-config.example.json # MCP client entry with placeholders
+│   │   ├── LICENSE
+│   │   └── SHA256SUMS.txt
+│   ├── macos-arm64/           # macOS Apple Silicon bundle
+│   │   ├── INSTALL.md         # deployment guide for the target machine
+│   │   ├── install.sh         # installer and MCP config generator
+│   │   ├── mcp-ollama-web-rust # release binary
+│   │   ├── credentials.example     # template only; never a key
+│   │   ├── mcp-config.example.json # MCP client entry with placeholders
+│   │   ├── LICENSE
+│   │   └── SHA256SUMS.txt
+│   ├── mcp-ollama-web-rust-0.6.0-windows-x64.zip
+│   ├── mcp-ollama-web-rust-0.6.0-macos-arm64.tar.gz
+│   └── SHA256SUMS.txt         # hashes for the release archives
 ├── src/
 │   ├── main.rs                # executable entry point; starts the CLI only
 │   ├── lib.rs                 # library root and public module map
@@ -389,24 +403,42 @@ config from the error. Stale wording is a functional bug, not a cosmetic one.
 
 ## Distribution
 
-`dist/` is a self-contained Windows x64 deployment bundle. Copy or zip it to the target machine and
-follow [`dist/INSTALL.md`](dist/INSTALL.md). It contains no credential: only
-`credentials.example`, which the installer copies to a local `.credentials` on first install. For
-Linux and macOS bundles, see [BUILDING.md](BUILDING.md#package-a-platform-bundle).
+`dist/` holds one self-contained bundle per platform:
 
-When the binary or version changes, refresh the bundle and its checksums:
+- `dist/windows-x64/` — Windows x64 executable, `install.ps1`, and
+  [`INSTALL.md`](dist/windows-x64/INSTALL.md).
+- `dist/macos-arm64/` — macOS Apple Silicon (arm64) executable, `install.sh`, and
+  [`INSTALL.md`](dist/macos-arm64/INSTALL.md).
+
+Each bundle contains no credential: only `credentials.example`, which the installer copies to a
+local `.credentials` on first install. The release archives
+(`mcp-ollama-web-rust-<version>-windows-x64.zip` and
+`mcp-ollama-web-rust-<version>-macos-arm64.tar.gz`) are built from those directories and listed in
+`dist/SHA256SUMS.txt`. Linux builds from source — see
+[BUILDING.md](BUILDING.md#package-a-platform-bundle).
+
+When the binary or version changes, refresh each bundle and its checksums:
 
 ```sh
-cargo build --release
-cp target/release/mcp-ollama-web-rust.exe dist/
-cp credentials.example LICENSE dist/
-cd dist
-sha256sum mcp-ollama-web-rust.exe install.ps1 credentials.example \
-  mcp-config.example.json INSTALL.md LICENSE > SHA256SUMS.txt
+cargo build --release --target aarch64-apple-darwin
+cp target/aarch64-apple-darwin/release/mcp-ollama-web-rust dist/macos-arm64/
+( cd dist/macos-arm64 && shasum -a 256 -b mcp-ollama-web-rust install.sh credentials.example \
+  LICENSE mcp-config.example.json INSTALL.md > SHA256SUMS.txt )
+tar -czf dist/mcp-ollama-web-rust-0.6.0-macos-arm64.tar.gz -C dist macos-arm64
 ```
 
-`install.ps1` never overwrites an existing `.credentials`. Proxy values in the generated
-`mcp-config.json` are optional and only needed behind a corporate proxy.
+Windows bundle refresh (on Windows, or cross-compiled):
+
+```sh
+cargo build --release --target x86_64-pc-windows-msvc
+cp target/x86_64-pc-windows-msvc/release/mcp-ollama-web-rust.exe dist/windows-x64/
+( cd dist/windows-x64 && sha256sum mcp-ollama-web-rust.exe install.ps1 credentials.example \
+  mcp-config.example.json INSTALL.md LICENSE > SHA256SUMS.txt )
+( cd dist && zip -r mcp-ollama-web-rust-0.6.0-windows-x64.zip windows-x64 )
+```
+
+`install.ps1` and `install.sh` never overwrite an existing `.credentials`. Proxy values in the
+generated `mcp-config.json` are optional and only needed behind a corporate proxy.
 
 ## Not yet covered
 
@@ -417,7 +449,7 @@ Deliberately left for later:
 - A live hosted-API smoke test. The cloud path is implemented but is not part of the automated
   suite, since that would spend quota.
 - Consistency guards that fail when `--help`, the README, and the tool descriptions drift apart.
-- A changelog and release automation.
+- Release automation.
 
 ## License
 
